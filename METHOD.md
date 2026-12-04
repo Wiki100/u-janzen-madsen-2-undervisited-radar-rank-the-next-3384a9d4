@@ -61,12 +61,36 @@ breakout probability is `P(30 × level × M ≥ 100,000 − visits)`.
 Coefficients `[const, slope14, slope7, fav−0.05, (sess−13)/10,
 log(age+1), log(spike), nz/14, drift−1, log(level+1)]`:
 `[0.197, 7.521, −1.888, 2.098, 0.079, −0.125, −0.788, 0.791, 0.557,
-−0.038]`, σ = 0.665.
+−0.038]`, σ = 0.665. (The spike term is capped at `log(spike) ≤ 3`.)
 
 **Model B — direct classifier.** A ridge-regularised logistic regression
 (λ = 10) on the breakout indicator itself (68 positives), with the
 features above plus launch/old indicators, flat×quality interactions and
-the log-ratio of visits-needed to current level.
+the log-ratio of visits-needed to current level. Features are
+standardised before the regression; the intercept is −5.173.
+
+Feature order and standardisation (mean, sd), then coefficient:
+
+| # | feature | mean | sd | β |
+|---|---------|------|----|---|
+| 1 | slope14 | 0.015 | 0.087 | 0.791 |
+| 2 | decel (slope14 − slope7) | 0.001 | 0.108 | 0.204 |
+| 3 | fav − 0.05 | 0.002 | 0.030 | 0.367 |
+| 4 | (sess − 13)/10 | 0.090 | 0.775 | 0.281 |
+| 5 | (fav − 0.05) × flat × 10 | 0.002 | 0.040 | 0.011 |
+| 6 | ((sess − 13)/10) × flat × 10 | 0.080 | 1.022 | −0.052 |
+| 7 | log(age + 1) | 3.652 | 1.481 | −0.177 |
+| 8 | old (age > 55) | 0.382 | 0.486 | −0.329 |
+| 9 | log(spike), capped at 3 | 0.633 | 0.745 | −0.518 |
+| 10 | nz/14 | 0.852 | 0.288 | 0.328 |
+| 11 | drift − 1 | 0.098 | 0.230 | 0.604 |
+| 12 | launch (age ≤ 5) | 0.144 | 0.351 | 0.018 |
+| 13 | launch × log(level + 1) | 0.840 | 2.088 | 0.121 |
+| 14 | log(level + 1) | 4.750 | 1.560 | 0.749 |
+| 15 | log(need / (30 × level)) | 3.326 | 1.634 | −0.691 |
+
+where `flat = max(0, 0.12 − slope14)` and the logit is clamped to
+[−30, 30] before the sigmoid.
 
 **Ensemble.** The final probability is the mean of the two models.
 Averaging hedges each model's misfit: on the practice snapshots the
@@ -76,7 +100,8 @@ is 0.765 (A 0.744, B 0.733).
 
 ## Decision rule
 
-- Rank eligible games by the ensemble probability, highest first.
+- Rank eligible games by the ensemble probability, highest first, ties
+  broken by game id (deterministic output).
 - List only games with probability ≥ 0.12, at most 10. A short list on a
   quiet week scores far better than a padded one: with 2 breakouts, 2
   correct picks score 1.0, while the same 2 hits buried in 10 picks score
